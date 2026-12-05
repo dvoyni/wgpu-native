@@ -14,6 +14,15 @@
 # * ARCHIVE_NAME: used by the makefile to package things up
 # * WGPU_NATIVE_VERSION: is backed into the binary at compile time
 #
+# WGPU_NATIVE_VERSION is the tag, or the version given to a manual run, with any
+# suffix after a "-" left out, so that a tag such as v29.0.1.1-x.1 still makes
+# wgpuGetVersion() answer 0x1D000101. A manual run builds and uploads every target
+# and publishes nothing.
+#
+# The Windows MSVC builds link the C runtime statically (+crt-static), so their
+# DLL needs no VCRUNTIME140.dll. The macos-universal job joins the two macOS
+# builds with lipo.
+#
 # See https://doc.rust-lang.org/nightly/rustc/platform-support.html for Rust build targets.
 
 name: CD
@@ -25,6 +34,11 @@ env:
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version baked into the binary, such as v29.0.1.1"
+        required: false
+        default: ""
   push:
     tags: ["v*"]
     branches: ["*"]
@@ -56,8 +70,13 @@ jobs:
         with:
           submodules: true
       - name: Set WGPU_NATIVE_VERSION
-        run: echo "WGPU_NATIVE_VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+        run: |
+          VERSION="${GITHUB_REF/refs\/tags\//}"
+          if [ -n "$VERSION_INPUT" ]; then VERSION="$VERSION_INPUT"; fi
+          echo "WGPU_NATIVE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
       # - name: Setup Xcode
       #   uses: apple/actions/setup-xcode@v3
       #   with:
@@ -178,8 +197,13 @@ jobs:
         with:
           submodules: true
       - name: Set WGPU_NATIVE_VERSION
-        run: echo "WGPU_NATIVE_VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+        run: |
+          VERSION="${GITHUB_REF/refs\/tags\//}"
+          if [ -n "$VERSION_INPUT" ]; then VERSION="$VERSION_INPUT"; fi
+          echo "WGPU_NATIVE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
       - name: Install Rust toolchain
         uses: cwfitzgerald/repo-common/.github/actions/install-rust@trunk
         with:
@@ -233,8 +257,13 @@ jobs:
         with:
           submodules: true
       - name: Set WGPU_NATIVE_VERSION
-        run: echo "WGPU_NATIVE_VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+        run: |
+          VERSION="${GITHUB_REF/refs\/tags\//}"
+          if [ -n "$VERSION_INPUT" ]; then VERSION="$VERSION_INPUT"; fi
+          echo "WGPU_NATIVE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
       # prepare qemu for cross-compilation
       - name: Set up QEMU
         if: matrix.image == 'manylinux_2_28_aarch64'
@@ -277,13 +306,16 @@ jobs:
           - name: windows-x86_64 - MSVC
             target: x86_64-pc-windows-msvc
             archive-name: windows-x86_64-msvc
+            rustflags: -C target-feature=+crt-static
           - name:  windows-i686 - MSVC
             target: i686-pc-windows-msvc
             archive-name: windows-i686-msvc
+            rustflags: -C target-feature=+crt-static
           - name:  windows-aarch64 - MSVC
             target: aarch64-pc-windows-msvc
             archive-name: windows-aarch64-msvc
             toolchain: stable-msvc
+            rustflags: -C target-feature=+crt-static
           - name: windows-x86_64 - GNU
             target: x86_64-pc-windows-gnu
             archive-name: windows-x86_64-gnu
@@ -291,14 +323,20 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       ARCHIVE_NAME: wgpu-${{ matrix.archive-name }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
       # Common part (same for each build)
       - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Set WGPU_NATIVE_VERSION
-        run: echo "WGPU_NATIVE_VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+        run: |
+          VERSION="${GITHUB_REF/refs\/tags\//}"
+          if [ -n "$VERSION_INPUT" ]; then VERSION="$VERSION_INPUT"; fi
+          echo "WGPU_NATIVE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
       - name: Install Rust toolchain
         uses: cwfitzgerald/repo-common/.github/actions/install-rust@trunk
         with:
@@ -345,8 +383,13 @@ jobs:
         with:
           submodules: true
       - name: Set WGPU_NATIVE_VERSION
-        run: echo "WGPU_NATIVE_VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+        run: |
+          VERSION="${GITHUB_REF/refs\/tags\//}"
+          if [ -n "$VERSION_INPUT" ]; then VERSION="$VERSION_INPUT"; fi
+          echo "WGPU_NATIVE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
       - name: Install Rust toolchain
         uses: cwfitzgerald/repo-common/.github/actions/install-rust@trunk
         with:
@@ -366,6 +409,42 @@ jobs:
           path: dist
           name: ${{ env.ARCHIVE_NAME }}
 
+  # -----
+  macos-universal:
+    name: release - macos-universal
+    needs: macos
+    runs-on: macos-latest
+    env:
+      ARCHIVE_NAME: wgpu-macos-universal
+    steps:
+      - name: Download the macOS builds
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wgpu-macos-*
+          path: builds
+      # Same layout as the other macOS archives, with each library joined by lipo.
+      - name: Join
+        run: |
+          set -eux
+          mkdir -p dist
+          cp builds/wgpu-macos-aarch64/wgpu-native-git-tag dist/
+          for RELEASE in debug release; do
+            rm -rf x86_64 aarch64 universal
+            unzip -q builds/wgpu-macos-x86_64/wgpu-macos-x86_64-$RELEASE.zip -d x86_64
+            unzip -q builds/wgpu-macos-aarch64/wgpu-macos-aarch64-$RELEASE.zip -d aarch64
+            cp -R aarch64 universal
+            for LIB in libwgpu_native.dylib libwgpu_native.a; do
+              lipo -create x86_64/lib/$LIB aarch64/lib/$LIB -output universal/lib/$LIB
+              lipo universal/lib/$LIB -verify_arch x86_64 arm64
+            done
+            (cd universal && zip -r ../dist/$ARCHIVE_NAME-$RELEASE.zip *)
+          done
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist
+          name: ${{ env.ARCHIVE_NAME }}
+
   # Create a Github release and upload the binary libs that we just built.
   # There should be a release and debug build for each platform, plus a file containing the commit sha.
   publish:
@@ -376,8 +455,12 @@ jobs:
       - linux
       - windows
       - macos
+      - macos-universal
     runs-on: ubuntu-latest
     if: success() && contains(github.ref, 'tags/v')
+    # Creating the release needs it where the token is read-only by default.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - name: set version (which gets used as release name)
@@ -406,5 +489,7 @@ jobs:
             The Linux builds are built on AlmaLinux 8 [manylinux_2_28](https://github.com/pypa/manylinux#manylinux).
             The MacOS builds target MacOS 10.13 High Sierra and up.
             The Windows builds are built using MSVC on all architectures and GNU on x64.
+            The Windows MSVC builds link the C runtime statically.
+            The MacOS universal builds join the x86_64 and aarch64 builds.
           draft: false
           prerelease: false
