@@ -21,7 +21,8 @@ Arguments go before `-P`: `-DCONFIGURE_ARGS=...` for the configure step and
 - **Vulkan:** `layer/device_lost_layer.c`, a Vulkan layer of our own, enabled
   through `VK_ADD_LAYER_PATH` and `VK_INSTANCE_LAYERS`. Once the test calls the
   function it exports, `device_lost_layer_lose`, it answers
-  `VK_ERROR_DEVICE_LOST` from every call that can return it. It needs the
+  `VK_ERROR_DEVICE_LOST` from every call that can return it, for the devices
+  that exist then; devices created afterwards work. It needs the
   Vulkan headers to build, found through `VULKAN_SDK` or the system's include
   path, or given with `-DVULKAN_HEADERS_DIR=...`.
 - **DX12:** `ID3D12Device5::RemoveDevice`, on the device wgpu-native made:
@@ -47,6 +48,7 @@ adapter, no window can be opened, or the layer is not enabled.
 | `present` | `wgpuSurfacePresent` of a texture acquired before the loss |
 | `release_device` | the releases that wait on the lost device, the last `wgpuDeviceRelease` included |
 | `destroy` | `wgpuDeviceDestroy`: the callback runs once, with reason `Destroyed` |
+| `recover`, `recover_with_surface` | recovering: everything made on the lost device is released, a kept surface only unconfigured, then a new adapter and device are requested and drawn on. On DX12 it reports whether the adapter still hands out the removed device. |
 
 The first eight call their entry point twice: first as the first call to meet
 the loss, then once wgpu-core has met it, through a submit and a buffer

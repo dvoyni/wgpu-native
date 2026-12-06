@@ -48,7 +48,7 @@ enable_testing()
 set(CASES
     submit submit_for_index poll process_events acquire configure
     get_mapped_range create_buffer release_unpresented_texture present release_device
-    destroy
+    destroy recover recover_with_surface
 )
 
 # Each case runs in a process of its own, on each adapter: "default" is the

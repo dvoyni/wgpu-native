@@ -2,7 +2,8 @@
 // entry point a loss can reach, and checks that the process survives, that
 // the device-lost callback runs once with reason Unknown, and that no
 // uncaptured error is reported. The `destroy` case loses it with
-// wgpuDeviceDestroy instead, and expects reason Destroyed.
+// wgpuDeviceDestroy instead, and expects reason Destroyed. The `recover`
+// cases then make a new device and draw on it.
 //
 // Usage: device_lost <vulkan|dx12> <default|fallback> <case> [layer library]
 //
@@ -39,12 +40,16 @@ typedef struct observed {
 
 typedef struct context {
   const char *backend;
+  bool fallback;
   WGPUInstance instance;
   GLFWwindow *window;
   WGPUSurface surface;
   WGPUSurfaceConfiguration surface_config;
   WGPUSurfaceTexture held;
   WGPUAdapter adapter;
+  // The adapter's PCI IDs, by which DX12's is found.
+  uint32_t vendor_id;
+  uint32_t device_id;
   WGPUDevice device;
   WGPUQueue queue;
   observed seen;
@@ -131,10 +136,63 @@ static WGPUSurface create_surface(WGPUInstance instance, GLFWwindow *window) {
 #endif
 }
 
+// Requests ctx's adapter and device, and configures its surface for them.
+// Answers false where there is no such adapter or device.
+static bool request_device(context *ctx) {
+  wgpuInstanceRequestAdapter(
+      ctx->instance,
+      &(const WGPURequestAdapterOptions){.compatibleSurface = ctx->surface,
+                                         .forceFallbackAdapter = ctx->fallback},
+      (const WGPURequestAdapterCallbackInfo){.callback = handle_request_adapter,
+                                             .userdata1 = &ctx->adapter});
+  if (!ctx->adapter)
+    return false;
+  WGPUAdapterInfo info = {0};
+  wgpuAdapterGetInfo(ctx->adapter, &info);
+  printf("adapter: %.*s, backend %d, type %d\n", (int)info.device.length,
+         info.device.data, (int)info.backendType, (int)info.adapterType);
+  ctx->vendor_id = info.vendorID;
+  ctx->device_id = info.deviceID;
+  wgpuAdapterInfoFreeMembers(info);
+
+  wgpuAdapterRequestDevice(
+      ctx->adapter,
+      &(const WGPUDeviceDescriptor){
+          .deviceLostCallbackInfo = {.mode = WGPUCallbackMode_AllowSpontaneous,
+                                     .callback = handle_device_lost,
+                                     .userdata1 = &ctx->seen},
+          .uncapturedErrorCallbackInfo = {.callback = handle_uncaptured_error,
+                                          .userdata1 = &ctx->seen},
+      },
+      (const WGPURequestDeviceCallbackInfo){.callback = handle_request_device,
+                                            .userdata1 = &ctx->device});
+  if (!ctx->device)
+    return false;
+  ctx->queue = wgpuDeviceGetQueue(ctx->device);
+
+  if (ctx->surface) {
+    WGPUSurfaceCapabilities caps = {0};
+    wgpuSurfaceGetCapabilities(ctx->surface, ctx->adapter, &caps);
+    ctx->surface_config = (WGPUSurfaceConfiguration){
+        .device = ctx->device,
+        .usage = WGPUTextureUsage_RenderAttachment,
+        .format = caps.formats[0],
+        .alphaMode = caps.alphaModes[0],
+        .presentMode = WGPUPresentMode_Fifo,
+        .width = 64,
+        .height = 64,
+    };
+    wgpuSurfaceCapabilitiesFreeMembers(caps);
+    wgpuSurfaceConfigure(ctx->surface, &ctx->surface_config);
+  }
+  return true;
+}
+
 // Answers 0 once ctx is ready, or SKIP when this machine cannot run it.
 static int set_up(context *ctx, const char *backend, bool fallback,
                   bool with_surface) {
   ctx->backend = backend;
+  ctx->fallback = fallback;
   WGPUInstanceExtras extras = {
       .chain.sType = (WGPUSType)WGPUSType_InstanceExtras,
       .backends = strcmp(backend, "dx12") == 0 ? WGPUInstanceBackend_DX12
@@ -154,52 +212,7 @@ static int set_up(context *ctx, const char *backend, bool fallback,
     if (!ctx->surface)
       return SKIP;
   }
-
-  wgpuInstanceRequestAdapter(
-      ctx->instance,
-      &(const WGPURequestAdapterOptions){.compatibleSurface = ctx->surface,
-                                         .forceFallbackAdapter = fallback},
-      (const WGPURequestAdapterCallbackInfo){.callback = handle_request_adapter,
-                                             .userdata1 = &ctx->adapter});
-  if (!ctx->adapter)
-    return SKIP;
-  WGPUAdapterInfo info = {0};
-  wgpuAdapterGetInfo(ctx->adapter, &info);
-  printf("adapter: %.*s, backend %d, type %d\n", (int)info.device.length,
-         info.device.data, (int)info.backendType, (int)info.adapterType);
-  wgpuAdapterInfoFreeMembers(info);
-
-  wgpuAdapterRequestDevice(
-      ctx->adapter,
-      &(const WGPUDeviceDescriptor){
-          .deviceLostCallbackInfo = {.mode = WGPUCallbackMode_AllowSpontaneous,
-                                     .callback = handle_device_lost,
-                                     .userdata1 = &ctx->seen},
-          .uncapturedErrorCallbackInfo = {.callback = handle_uncaptured_error,
-                                          .userdata1 = &ctx->seen},
-      },
-      (const WGPURequestDeviceCallbackInfo){.callback = handle_request_device,
-                                            .userdata1 = &ctx->device});
-  if (!ctx->device)
-    return SKIP;
-  ctx->queue = wgpuDeviceGetQueue(ctx->device);
-
-  if (ctx->surface) {
-    WGPUSurfaceCapabilities caps = {0};
-    wgpuSurfaceGetCapabilities(ctx->surface, ctx->adapter, &caps);
-    ctx->surface_config = (WGPUSurfaceConfiguration){
-        .device = ctx->device,
-        .usage = WGPUTextureUsage_RenderAttachment,
-        .format = caps.formats[0],
-        .alphaMode = caps.alphaModes[0],
-        .presentMode = WGPUPresentMode_Fifo,
-        .width = 64,
-        .height = 64,
-    };
-    wgpuSurfaceCapabilitiesFreeMembers(caps);
-    wgpuSurfaceConfigure(ctx->surface, &ctx->surface_config);
-  }
-  return 0;
+  return request_device(ctx) ? 0 : SKIP;
 }
 
 static void tear_down(context *ctx) {
@@ -221,33 +234,59 @@ static void tear_down(context *ctx) {
 #if defined(_WIN32)
 // D3D12 hands every caller the same device for an adapter, so the device
 // made here is the one wgpu-native uses.
-static int remove_d3d12_device(context *ctx) {
-  WGPUAdapterInfo info = {0};
-  wgpuAdapterGetInfo(ctx->adapter, &info);
+// Answers the device D3D12 hands out for ctx's adapter, which needs a
+// Release, or NULL, with D3D12CreateDevice's answer in *result.
+static ID3D12Device5 *open_d3d12_device(context *ctx, HRESULT *result) {
   IDXGIFactory4 *factory = NULL;
-  if (FAILED(CreateDXGIFactory2(0, &IID_IDXGIFactory4, (void **)&factory)))
-    return SKIP;
-  int result = SKIP;
+  *result = CreateDXGIFactory2(0, &IID_IDXGIFactory4, (void **)&factory);
+  if (FAILED(*result))
+    return NULL;
+  ID3D12Device5 *device = NULL;
   IDXGIAdapter1 *adapter = NULL;
-  for (UINT i = 0; IDXGIFactory4_EnumAdapters1(factory, i, &adapter) == S_OK;
+  for (UINT i = 0;
+       !device && IDXGIFactory4_EnumAdapters1(factory, i, &adapter) == S_OK;
        i++) {
     DXGI_ADAPTER_DESC1 desc;
     IDXGIAdapter1_GetDesc1(adapter, &desc);
-    ID3D12Device5 *device = NULL;
-    if (desc.VendorId == info.vendorID && desc.DeviceId == info.deviceID &&
-        SUCCEEDED(D3D12CreateDevice((IUnknown *)adapter, D3D_FEATURE_LEVEL_11_0,
-                                    &IID_ID3D12Device5, (void **)&device))) {
-      ID3D12Device5_RemoveDevice(device);
-      result = ID3D12Device5_GetDeviceRemovedReason(device) == S_OK ? 1 : 0;
-      ID3D12Device5_Release(device);
+    if (desc.VendorId == ctx->vendor_id && desc.DeviceId == ctx->device_id) {
+      *result = D3D12CreateDevice((IUnknown *)adapter, D3D_FEATURE_LEVEL_11_0,
+                                  &IID_ID3D12Device5, (void **)&device);
+      if (FAILED(*result))
+        device = NULL;
     }
     IDXGIAdapter1_Release(adapter);
-    if (result != SKIP)
-      break;
   }
   IDXGIFactory4_Release(factory);
-  wgpuAdapterInfoFreeMembers(info);
+  return device;
+}
+
+// D3D12 hands every caller the same device for an adapter, so the device
+// made here is the one wgpu-native uses.
+static int remove_d3d12_device(context *ctx) {
+  HRESULT opened;
+  ID3D12Device5 *device = open_d3d12_device(ctx, &opened);
+  if (!device)
+    return SKIP;
+  ID3D12Device5_RemoveDevice(device);
+  int result = ID3D12Device5_GetDeviceRemovedReason(device) == S_OK ? 1 : 0;
+  ID3D12Device5_Release(device);
   return result;
+}
+
+// Reports whether the removed device is still alive once everything made on
+// it was released: D3D12 then hands it out again, and every new device on
+// the adapter fails.
+static void report_removed_d3d12_device(context *ctx) {
+  HRESULT opened;
+  ID3D12Device5 *device = open_d3d12_device(ctx, &opened);
+  if (!device) {
+    printf("D3D12CreateDevice answers %#lx\n", (unsigned long)opened);
+    return;
+  }
+  bool removed = ID3D12Device5_GetDeviceRemovedReason(device) != S_OK;
+  ULONG others = ID3D12Device5_Release(device);
+  printf("the adapter's device is %s, with %lu other references\n",
+         removed ? "the removed one" : "a new one", others);
 }
 #endif
 
@@ -378,6 +417,88 @@ static void present(context *ctx) {
   ctx->held.texture = NULL;
 }
 
+// Clears view in a render pass, submitted.
+static void clear(context *ctx, WGPUTextureView view) {
+  WGPUCommandEncoder encoder =
+      wgpuDeviceCreateCommandEncoder(ctx->device, NULL);
+  WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(
+      encoder, &(const WGPURenderPassDescriptor){
+                   .colorAttachmentCount = 1,
+                   .colorAttachments =
+                       &(const WGPURenderPassColorAttachment){
+                           .view = view,
+                           .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED,
+                           .loadOp = WGPULoadOp_Clear,
+                           .storeOp = WGPUStoreOp_Store,
+                           .clearValue = {0, 0, 1, 1},
+                       },
+               });
+  wgpuRenderPassEncoderEnd(pass);
+  wgpuRenderPassEncoderRelease(pass);
+  WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
+  wgpuCommandEncoderRelease(encoder);
+  wgpuQueueSubmit(ctx->queue, 1, &commands);
+  wgpuCommandBufferRelease(commands);
+}
+
+// Draws a frame on ctx's device: into a texture of its own, and into the
+// surface, presented, where there is one.
+static void draw(context *ctx) {
+  WGPUTexture texture = wgpuDeviceCreateTexture(
+      ctx->device, &(const WGPUTextureDescriptor){
+                       .usage = WGPUTextureUsage_RenderAttachment,
+                       .dimension = WGPUTextureDimension_2D,
+                       .size = {64, 64, 1},
+                       .format = WGPUTextureFormat_RGBA8Unorm,
+                       .mipLevelCount = 1,
+                       .sampleCount = 1,
+                   });
+  WGPUTextureView view = wgpuTextureCreateView(texture, NULL);
+  clear(ctx, view);
+  wgpuTextureViewRelease(view);
+  wgpuTextureRelease(texture);
+
+  if (ctx->surface) {
+    WGPUSurfaceTexture frame = {0};
+    wgpuSurfaceGetCurrentTexture(ctx->surface, &frame);
+    EXPECT(frame.status == WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal ||
+           frame.status ==
+               WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal);
+    if (frame.texture) {
+      view = wgpuTextureCreateView(frame.texture, NULL);
+      clear(ctx, view);
+      wgpuTextureViewRelease(view);
+      EXPECT(wgpuSurfacePresent(ctx->surface) == WGPUStatus_Success);
+      wgpuTextureRelease(frame.texture);
+    }
+  }
+  EXPECT(wgpuDevicePoll(ctx->device, true, NULL));
+}
+
+// Releases everything made on the lost device, leaving the surface
+// unconfigured but kept, then requests a new adapter and device and draws
+// on them, as an application recovering from the loss does.
+static void recover(context *ctx) {
+  meet_loss(ctx);
+  wgpuQueueRelease(ctx->queue);
+  wgpuDeviceRelease(ctx->device);
+  wgpuAdapterRelease(ctx->adapter);
+  ctx->queue = NULL;
+  ctx->device = NULL;
+  ctx->adapter = NULL;
+  if (ctx->surface)
+    wgpuSurfaceUnconfigure(ctx->surface);
+#if defined(_WIN32)
+  if (strcmp(ctx->backend, "dx12") == 0)
+    report_removed_d3d12_device(ctx);
+#endif
+
+  bool requested = request_device(ctx);
+  EXPECT(requested);
+  if (requested)
+    draw(ctx);
+}
+
 // The release in tear_down waits on the lost device. On DX12 it cannot be
 // the first call to meet the loss, for the fences are signalled.
 static void release_device(context *ctx) {
@@ -413,6 +534,8 @@ static const test_case cases[] = {
     {"present", present, .with_surface = true, .with_texture = true},
     {"release_device", release_device, .with_surface = true},
     {"destroy", poll, .destroy = true},
+    {"recover", recover},
+    {"recover_with_surface", recover, .with_surface = true},
 };
 
 static int run(const test_case *test, const char *backend, bool fallback,

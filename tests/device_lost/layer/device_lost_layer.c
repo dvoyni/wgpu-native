@@ -1,6 +1,7 @@
 // A Vulkan layer for tests: once `device_lost_layer_lose` is called, every
 // call that can report a lost device answers VK_ERROR_DEVICE_LOST instead of
-// reaching the driver. Until then it passes every call down.
+// reaching the driver, for each device that exists then. Until then, and for
+// the devices created afterwards, it passes every call down.
 //
 // It is enabled with VK_ADD_LAYER_PATH (the folder of its manifest) and
 // VK_INSTANCE_LAYERS=VK_LAYER_WGPU_NATIVE_device_lost. The test opens this
@@ -34,6 +35,7 @@ typedef struct instance_dispatch {
 typedef struct device_dispatch {
   dispatch_key key;
   VkDevice device;
+  int lost;
   PFN_vkGetDeviceProcAddr get_device_proc_addr;
   PFN_vkDestroyDevice destroy_device;
   PFN_vkQueueSubmit queue_submit;
@@ -53,16 +55,16 @@ static instance_dispatch instances[MAX_DISPATCHES];
 static device_dispatch devices[MAX_DISPATCHES];
 // Set and read on the test's own thread.
 static volatile int device_count;
-static volatile int lost;
 
 // The driver first finishes the work already submitted: a lost device runs
 // nothing more, while the application, told its waits are over, frees what
 // that work uses.
 LAYER_EXPORT void device_lost_layer_lose(void) {
   for (int i = 0; i < MAX_DISPATCHES; i++)
-    if (devices[i].key)
+    if (devices[i].key) {
       devices[i].device_wait_idle(devices[i].device);
-  lost = 1;
+      devices[i].lost = 1;
+    }
 }
 
 // How many devices were created through the layer: zero means the loader did
@@ -86,7 +88,7 @@ static device_dispatch *find_device(dispatch_key key) {
 
 #define PASS_OR_LOSE(member, ...)                                              \
   device_dispatch *d = find_device(key_of(handle));                            \
-  if (lost)                                                                    \
+  if (d->lost)                                                                 \
     return VK_ERROR_DEVICE_LOST;                                               \
   return d->member(__VA_ARGS__)
 
