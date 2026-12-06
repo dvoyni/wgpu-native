@@ -19,6 +19,9 @@
 # wgpuGetVersion() answer 0x1D000101. A manual run builds and uploads every target
 # and publishes nothing.
 #
+# It runs on a v* tag and by hand only, not on every push or pull request: a
+# build of every target takes half an hour, and CI checks pushes.
+#
 # The Windows MSVC builds link the C runtime statically (+crt-static), so their
 # DLL needs no VCRUNTIME140.dll. The macos-universal job joins the two macOS
 # builds with lipo.
@@ -41,9 +44,6 @@ on:
         default: ""
   push:
     tags: ["v*"]
-    branches: ["*"]
-  pull_request:
-    branches-ignore: []
 
 jobs:
   # -----
