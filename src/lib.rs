@@ -4276,6 +4276,8 @@ pub unsafe extern "C" fn wgpuSurfaceUnconfigure(surface: native::WGPUSurface) {
     surface
         .has_surface_presented
         .store(false, atomic::Ordering::SeqCst);
+    // Releases the device the surface was configured for, and its swapchain.
+    surface.context.surface_unconfigure(surface.id);
 }
 
 #[no_mangle]

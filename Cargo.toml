@@ -135,16 +135,17 @@ bitflags = "2"
 [build-dependencies]
 bindgen = "0.72"
 
-# wgpu 29.0.3 with a fix of our own: a surface texture acquired when the device
-# was lost is still discarded, so releasing or reconfiguring the surface works
-# (dvoyni/wgpu-rs, branch cog/v29.0.3). wgpu 31 has the fix upstream
+# wgpu 29.0.3 with fixes of our own (dvoyni/wgpu-rs, branch cog/v29.0.3): a
+# surface texture acquired when the device was lost is still discarded, and
+# `Global::surface_unconfigure`, which wgpuSurfaceUnconfigure calls, lets a
+# kept surface release its device. wgpu 31 has both upstream
 # (gfx-rs/wgpu#10296); drop this patch on moving to it.
 [patch.crates-io]
-naga = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-core = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-core-deps-apple = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-core-deps-emscripten = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-core-deps-windows-linux-android = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-hal = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-naga-bridge = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
-wgpu-types = { git = "https://github.com/dvoyni/wgpu-rs", rev = "190f43fe370b16fa54d9726913602fc72fde5d67" }
+naga = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-core = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-core-deps-apple = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-core-deps-emscripten = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-core-deps-windows-linux-android = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-hal = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-naga-bridge = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+wgpu-types = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
