@@ -53,6 +53,7 @@ the loss, then once wgpu-core has met it, through a submit and a buffer
 creation. On DX12, `RemoveDevice` signals every fence, so a submit or a wait may
 not notice the loss there, while creating a resource does.
 
-On Vulkan, `release_unpresented_texture` and `present` are disabled: wgpu-core
-keeps a surface texture acquired when the device was lost, and releasing the
-surface then panics in wgpu-hal's Vulkan swapchain.
+On Vulkan, `release_unpresented_texture` and `present` need a wgpu-core that
+discards a surface texture acquired when the device was lost: wgpu 31, or the
+patched wgpu 29.0.3 that `Cargo.toml` names. Without it, releasing the surface
+panics in wgpu-hal's Vulkan swapchain.

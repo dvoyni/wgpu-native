@@ -96,16 +96,6 @@ if(VULKAN_HEADERS_DIR AND NOT APPLE)
     )
     add_device_lost_tests(vulkan $<TARGET_FILE:device_lost_layer>)
     set(DEVICE_LOST_ENVIRONMENT "")
-    # wgpu-core keeps a surface texture acquired when the device was lost:
-    # presenting or discarding it fails on the lost device before releasing
-    # it, and then releasing the surface panics in wgpu-hal's Vulkan
-    # swapchain ("Trying to destroy a SwapchainAcquireSemaphore that is still
-    # in use by a SurfaceTexture").
-    foreach(adapter default fallback)
-        set_tests_properties(
-            vulkan_${adapter}_release_unpresented_texture vulkan_${adapter}_present
-            PROPERTIES DISABLED TRUE)
-    endforeach()
 else()
     message(STATUS "No Vulkan headers: the Vulkan device loss tests are left out")
 endif()
