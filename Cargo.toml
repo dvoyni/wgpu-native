@@ -138,14 +138,15 @@ bindgen = "0.72"
 # wgpu 29.0.3 with fixes of our own (dvoyni/wgpu-rs, branch cog/v29.0.3): a
 # surface texture acquired when the device was lost is still discarded, and
 # `Global::surface_unconfigure`, which wgpuSurfaceUnconfigure calls, lets a
-# kept surface release its device. wgpu 31 has both upstream
-# (gfx-rs/wgpu#10296); drop this patch on moving to it.
+# kept surface release its device, and textureNumLayers gives a texture's
+# layers on DX12, not its mips. wgpu 31 has all three upstream
+# (gfx-rs/wgpu#10296 and #9542); drop this patch on moving to it.
 [patch.crates-io]
-naga = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-core = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-core-deps-apple = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-core-deps-emscripten = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-core-deps-windows-linux-android = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-hal = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-naga-bridge = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
-wgpu-types = { git = "https://github.com/dvoyni/wgpu-rs", rev = "d9ee670fa2cf2ef29ff992e577d70a39b14edc0c" }
+naga = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-core = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-core-deps-apple = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-core-deps-emscripten = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-core-deps-windows-linux-android = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-hal = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-naga-bridge = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }
+wgpu-types = { git = "https://github.com/dvoyni/wgpu-rs", rev = "e637fd87151f03f1879670784db7b693b723835b" }

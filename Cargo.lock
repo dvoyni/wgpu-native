@@ -528,7 +528,7 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 [[package]]
 name = "naga"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -1046,7 +1046,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -1079,7 +1079,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-apple"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "wgpu-hal",
 ]
@@ -1087,7 +1087,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-emscripten"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "wgpu-hal",
 ]
@@ -1095,7 +1095,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "wgpu-hal",
 ]
@@ -1103,7 +1103,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -1154,7 +1154,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -1182,7 +1182,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "29.0.3"
-source = "git+https://github.com/dvoyni/wgpu-rs?rev=d9ee670fa2cf2ef29ff992e577d70a39b14edc0c#d9ee670fa2cf2ef29ff992e577d70a39b14edc0c"
+source = "git+https://github.com/dvoyni/wgpu-rs?rev=e637fd87151f03f1879670784db7b693b723835b#e637fd87151f03f1879670784db7b693b723835b"
 dependencies = [
  "bitflags",
  "bytemuck",
